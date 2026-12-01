@@ -22,19 +22,27 @@
   // Remembered rejections (by AI, keyword or location). jobbsafari.se has no "not interested"
   // button, so the extension hides these cards itself on every visit.
   const rejectedIds = new Set();
+  // Jobs the user hid with the "Hide" button on a green card (a subset of rejectedIds, for the badge)
+  const userHiddenIds = new Set();
   // Cached AI results, used to show badges again after a reload without a new AI call
   let scoreCacheView = {};
 
-  chrome.storage.local.get(["autoNext", "settings", "rejectedIds", "scoreCache"]).then((d) => {
+  chrome.storage.local.get(["autoNext", "settings", "rejectedIds", "userHiddenIds", "scoreCache"]).then((d) => {
     autoNextOn = !!d.autoNext;
     hideRejected = d.settings?.hideRejected ?? true;
     for (const id of d.rejectedIds || []) rejectedIds.add(id);
+    for (const id of d.userHiddenIds || []) userHiddenIds.add(id);
     scoreCacheView = d.scoreCache || {};
     ui.syncChecks();
   }).catch(() => {});
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== "local") return;
-    if (ch.rejectedIds && !(ch.rejectedIds.newValue || []).length) rejectedIds.clear(); // "Forget rejected" in options
+    if (ch.rejectedIds && !(ch.rejectedIds.newValue || []).length) {
+      // "Forget rejected" in options
+      rejectedIds.clear();
+      userHiddenIds.clear();
+      badges.clear();
+    }
     if (ch.scoreCache) scoreCacheView = ch.scoreCache.newValue || {};
     if (ch.settings) hideRejected = ch.settings.newValue?.hideRejected ?? true;
     ui.syncChecks();
@@ -249,6 +257,10 @@
     rejectedIds.add(id);
     chrome.storage.local.set({ rejectedIds: [...rejectedIds].slice(-10000) }).catch(() => {});
   }
+  function rememberUserHidden(id) {
+    userHiddenIds.add(id);
+    chrome.storage.local.set({ userHiddenIds: [...userHiddenIds].slice(-10000) }).catch(() => {});
+  }
   function styleCard(card, id) {
     const rej = rejectedIds.has(id);
     const want = rej ? (hideRejected ? "none" : "") : "";
@@ -402,6 +414,14 @@
 
         // Rejected before (remembered or cached): hide again, no AI call
         const cached = cache[id];
+        if (userHiddenIds.has(id)) {
+          badge(id, { label: "✕ Hidden by you", kind: "skip", reason: "You hid this ad" }, false);
+          reject(id);
+          stats.rejected++;
+          ui.log(`🙈 hidden by you before · ${title}`, cached?.reason || "", "bad");
+          ui.stats(stats, dryRun);
+          continue;
+        }
         if (rejectedIds.has(id) || (cached && !(cached.decision === "match" && cached.score >= threshold))) {
           const why = cached?.reason || "previously rejected";
           badge(id, { label: "✕ Rejected before" + (cached ? ` · AI ${cached.score}` : ""), reason: why }, false);
@@ -572,6 +592,65 @@
       cursor: "help"
     });
     card.appendChild(b);
+    applyHideButton(card, id, info);
+  }
+
+  // "Hide" button on recommended (green) cards: the user read the ad and decided it is not a fit.
+  // The job is remembered with the rejected ones, so it stays hidden on every visit and in later runs.
+  function hideByUser(id) {
+    rememberRejected(id);
+    rememberUserHidden(id);
+    badges.set(id, { label: "✕ Hidden by you", kind: "skip", reason: "You hid this ad" });
+    const c = findCard(id);
+    if (c) {
+      applyBadge(c, id);
+      styleCard(c, id);
+    }
+    ui.log(`🙈 hidden by you · ${c ? cardTitle(c) : id}`, "", "bad");
+  }
+
+  function applyHideButton(card, id, info) {
+    const existing = card.querySelector(":scope > .jsjf-hide");
+    const want = info.kind === "ok" && !rejectedIds.has(id);
+    if (!want) return existing?.remove();
+    if (existing) return;
+    const btn = document.createElement("div"); // not a <button>: the card itself is often a link
+    btn.className = "jsjf-hide";
+    btn.setAttribute("role", "button");
+    btn.tabIndex = 0;
+    btn.textContent = "✕ Hide";
+    btn.title = "Not a fit: hide this ad (it stays hidden after a reload)";
+    Object.assign(btn.style, {
+      position: "absolute",
+      right: "8px",
+      top: "34px",
+      zIndex: 6,
+      padding: "2px 8px",
+      borderRadius: "10px",
+      font: "600 12px system-ui, sans-serif",
+      color: "#c5221f",
+      background: "#fff",
+      border: "1px solid #c5221f",
+      cursor: "pointer",
+      userSelect: "none"
+    });
+    const stop = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    btn.addEventListener("pointerdown", stop);
+    btn.addEventListener("mousedown", stop);
+    btn.addEventListener("click", (e) => {
+      stop(e);
+      hideByUser(id);
+    });
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        stop(e);
+        hideByUser(id);
+      }
+    });
+    card.appendChild(btn);
   }
 
   // Every second: badges (also from the cache after a reload) and hiding of remembered rejections
@@ -581,7 +660,8 @@
       const id = cardJobId(card);
       if (!badges.has(id)) {
         const c = scoreCacheView[id];
-        if (c) badges.set(id, { label: `${c.decision === "match" ? "✓" : "✕"} AI ${c.score}`, kind: c.decision === "match" ? "ok" : "bad", reason: c.reason || "" });
+        if (userHiddenIds.has(id)) badges.set(id, { label: "✕ Hidden by you", kind: "skip", reason: "You hid this ad" });
+        else if (c) badges.set(id, { label: `${c.decision === "match" ? "✓" : "✕"} AI ${c.score}`, kind: c.decision === "match" ? "ok" : "bad", reason: c.reason || "" });
         else if (rejectedIds.has(id)) badges.set(id, { label: "✕ Rejected before", kind: "bad", reason: "Rejected in an earlier run" });
       }
       applyBadge(card, id);
