@@ -69,7 +69,7 @@ $("resumeFile").addEventListener("change", async (e) => {
 $("save").addEventListener("click", save);
 
 $("forget").addEventListener("click", async () => {
-  await chrome.storage.local.set({ rejectedIds: [], scoreCache: {} });
+  await chrome.storage.local.set({ rejectedIds: [], userHiddenIds: [], scoreCache: {} });
   msg("Rejected ads forgotten ✔ (refresh the jobbsafari.se tab)");
 });
 
