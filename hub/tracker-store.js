@@ -71,9 +71,51 @@
       company: String(job.company || "").slice(0, 200),
       info: String(job.cardText || "").replace(/\s*\|\s*… checking\s*$/, "").slice(0, 400),
       url: (sender && (sender.url || (sender.tab && sender.tab.url))) || "",
+      ...(job.jobId ? { jobKey: `${sub.id}:${job.jobId}` } : {}),
+      ...(job.url ? { url: String(job.url) } : {}),
       score: result.score,
       reason: result.reason || ""
     }).catch(() => {});
+  }
+
+  // Called by the service worker when the user clicks a site's apply button ("Ansök" on jobbsafari.se).
+  // Creates the record if needed and moves it to "Applied" (never back from Interview/Offer/...).
+  // The record is found by the site's job id first (jobKey), then by title + company.
+  function recordApplied(sub, job, sender) {
+    if (!job || !job.title) return Promise.resolve(null);
+    return locked(async () => {
+      const list = await all();
+      const now = Date.now();
+      const jobKey = job.jobId ? `${sub.id}:${job.jobId}` : "";
+      const id = recordId(sub.id, job.title, job.company);
+      let r = (jobKey && list.find((x) => x.jobKey === jobKey)) || list.find((x) => x.id === id);
+      if (!r) {
+        r = {
+          id,
+          site: sub.id,
+          siteName: sub.name,
+          title: String(job.title).slice(0, 200),
+          company: String(job.company || "").slice(0, 200),
+          info: String(job.info || "").slice(0, 400),
+          url: String(job.url || (sender && sender.url) || ""),
+          status: "Matched",
+          notes: "",
+          history: [],
+          createdAt: now
+        };
+        list.push(r);
+      }
+      if (jobKey) r.jobKey = jobKey;
+      if (job.url && !r.url) r.url = String(job.url);
+      if (r.status === "Matched") {
+        r.history = [...(r.history || []), { status: "Applied", at: now, from: r.status }];
+        r.status = "Applied";
+      }
+      r.appliedAt = r.appliedAt || now;
+      r.updatedAt = now;
+      await save(list);
+      return r;
+    });
   }
 
   // ---------- matching an email to records ----------
@@ -132,5 +174,5 @@
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }
 
-  globalThis.JFTracker = { KEY, STATUSES, all, upsert, update, remove, recordMatch, findForEmail, search, recordId };
+  globalThis.JFTracker = { KEY, STATUSES, all, upsert, update, remove, recordMatch, recordApplied, findForEmail, search, recordId };
 })();

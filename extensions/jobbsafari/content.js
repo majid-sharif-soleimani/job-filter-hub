@@ -465,7 +465,7 @@
           refreshStatus("reading ad…");
           badge(id, { label: "… checking", kind: "skip", reason: "" }, false);
           const d = await fetchDetail(id, cardHref(card));
-          job = { title: d.title || title, company: d.company || cardCompany(card), cardText: cardText(card), detailText: d.detailText };
+          job = { jobId: id, url: cardHref(card), title: d.title || title, company: d.company || cardCompany(card), cardText: cardText(card), detailText: d.detailText };
         } catch (e) {
           handleError(id, title, e);
           continue;
@@ -546,6 +546,69 @@
     ui.reset();
     ui.status(/^\/lediga-jobb/.test(location.pathname) ? "No job ads found on this page. Diagnostic (send this to Claude):" : "Open a job list first (jobbsafari.se/lediga-jobb).");
     ui.log("Diagnostic", JSON.stringify(info), "warn");
+  }
+
+  // ================= "Ansök" click -> job tracker =================
+  // Clicking an apply button ("Ansök", "Ansök nu", "Ansök här", "Ansök utan CV"...) on an ad page, or on a
+  // card in a list, adds the job to the hub's job tracker with status "Applied" (the hub's service worker
+  // does the bookkeeping; without the hub the message just goes nowhere).
+  const APPLY_RE = /^ansök(?!\p{L})/iu; // "Ansök…" but not "Ansökt" / "Ansökningar"
+  const pageJobId = () => (location.pathname.match(ID_RE) || [])[1] || null;
+
+  function applyTarget(el) {
+    const btn = el?.closest?.('a, button, [role="button"], input[type="submit"], input[type="button"]');
+    if (!btn || btn.closest("#jsjf-panel, .jsjf-badge, .jsjf-hide")) return null;
+    const label = (btn.value || btn.innerText || btn.textContent || btn.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+    if (!APPLY_RE.test(label) || label.length > 40) return null;
+    return btn;
+  }
+
+  function jobForApply(btn) {
+    // On a list page: the card the button sits in
+    const card = getCards().find((c) => c.contains(btn));
+    if (card && !pageJobId()) {
+      const id = cardJobId(card);
+      return { jobId: id, url: cardHref(card), title: cardTitle(card), company: cardCompany(card), info: cardText(card) };
+    }
+    // On an ad page /jobb/<slug>-<id>: same title/company rules as fetchDetail(), so it finds the "Matched" record
+    const id = pageJobId();
+    if (!id) return null;
+    const ld = jsonLdJob(document);
+    const title = txt(document.querySelector("main h1, h1")) || ld?.title || document.title;
+    const company = ld?.hiringOrganization?.name || "";
+    return { jobId: id, url: location.origin + location.pathname, title, company, info: "" };
+  }
+
+  let lastApply = { id: null, at: 0 };
+  document.addEventListener(
+    "click",
+    (e) => {
+      const btn = applyTarget(e.target);
+      if (!btn) return;
+      const job = jobForApply(btn);
+      if (!job?.title) return;
+      if (lastApply.id === job.jobId && Date.now() - lastApply.at < 5000) return; // double click
+      lastApply = { id: job.jobId, at: Date.now() };
+      chrome.runtime
+        .sendMessage({ type: "HUB_TRACK_APPLY", site: "jobbsafari", job })
+        .then((r) => {
+          if (r?.ok) toast(`📝 Job tracker: ${r.status} · ${job.title}`);
+        })
+        .catch(() => {});
+    },
+    true
+  );
+
+  function toast(text) {
+    const t = document.createElement("div");
+    t.textContent = text;
+    Object.assign(t.style, {
+      position: "fixed", right: "16px", bottom: "16px", zIndex: 2147483647, maxWidth: "420px",
+      padding: "8px 14px", borderRadius: "8px", background: "#0a66c2", color: "#fff",
+      font: "600 13px system-ui, sans-serif", boxShadow: "0 4px 16px rgba(0,0,0,.2)"
+    });
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 4000);
   }
 
   // ================= Badges =================

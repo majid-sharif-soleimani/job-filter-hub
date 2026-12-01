@@ -58,9 +58,17 @@
   }
   real.action.onClicked.addListener(handleClick);
 
-  // ---------- hub messages (from hub/mail.js) ----------
-  real.runtime.onMessage.addListener((msg) => {
+  // ---------- hub messages (from hub/mail.js and the sites' content scripts) ----------
+  real.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg && msg.type === "HUB_OPEN_TRACKER") openPage(HUB_PAGE + "#tracker");
+    // The user clicked a site's apply button: add the job to the tracker as "Applied"
+    if (msg && msg.type === "HUB_TRACK_APPLY" && subs[msg.site] && sender && sender.tab) {
+      globalThis.JFTracker.recordApplied(subs[msg.site], msg.job, sender)
+        .then((r) => sendResponse({ ok: !!r, status: r && r.status }))
+        .catch((e) => sendResponse({ ok: false, error: String(e && e.message) }));
+      return true;
+    }
+    return undefined;
   });
   globalThis.__jfHandleClick = handleClick; // for tests
 
