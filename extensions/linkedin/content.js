@@ -244,6 +244,101 @@
     return getEl();
   }
 
+  // ---- Job details ("About the job") lookup ----
+  // LinkedIn renames the SDUI keys now and then, and may render the details pane in a different frame
+  // than the job list, so we look in this frame, the top frame and same-origin iframes, and fall back
+  // from the exact key to looser matches.
+  function searchDocs() {
+    const docs = [document];
+    try {
+      if (window.top !== window && window.top.document) docs.push(window.top.document);
+    } catch {}
+    for (const d of [...docs]) {
+      for (const f of d.querySelectorAll("iframe")) {
+        try {
+          const fd = f.contentDocument;
+          if (fd && !docs.includes(fd)) docs.push(fd);
+        } catch {}
+      }
+    }
+    return docs;
+  }
+  function queryAnyDoc(sel) {
+    for (const d of searchDocs()) {
+      const el = d.querySelector(sel);
+      if (el) return el;
+    }
+    return null;
+  }
+
+  const ABOUT_HEADING = /^(about the job|about this job|job description|om jobbet|om tjänsten|om rollen|arbetsbeskrivning)$/i;
+  const DETAIL_PANE_SEL =
+    '[data-sdui-screen*="JobDetails"], .jobs-search__job-details--container, .jobs-search__job-details, .scaffold-layout__detail, .jobs-details';
+
+  // The "About the job" section found by its heading text (no stable attributes needed)
+  function aboutByHeading() {
+    for (const d of searchDocs()) {
+      const heads = [...d.querySelectorAll("h1, h2, h3, h4, strong, span, p")].filter(
+        (h) => h.children.length <= 1 && ABOUT_HEADING.test((h.textContent || "").replace(/\s+/g, " ").trim())
+      );
+      for (const h of heads) {
+        if (h.closest("#ljf-panel")) continue;
+        let el = h.parentElement;
+        for (let i = 0; i < 6 && el; i++, el = el.parentElement) {
+          if ((el.innerText || "").length >= 200) return el;
+        }
+      }
+    }
+    return null;
+  }
+
+  // Any "About the job" element on the page, whichever job it belongs to
+  function findAnyAbout() {
+    return (
+      queryAnyDoc('[componentkey^="JobDetails_AboutTheJob_"]') ||
+      queryAnyDoc('[componentkey*="AboutTheJob"]') ||
+      queryAnyDoc('#job-details, .jobs-description__content, .jobs-box__html-content, [data-testid*="job-details-description"], [data-testid*="about-the-job"]') ||
+      aboutByHeading()
+    );
+  }
+
+  // The "About the job" element of this job. `staleText` = start of the text that was shown before
+  // the card was clicked: a loose match that still shows it belongs to the previous job.
+  function findAbout(jobId, staleText) {
+    const exact =
+      queryAnyDoc(`[componentkey="JobDetails_AboutTheJob_${jobId}"]`) ||
+      queryAnyDoc(`[componentkey*="AboutTheJob"][componentkey*="${jobId}"]`);
+    if (exact) return exact;
+    const urlId = currentJobIdFromUrl();
+    if (urlId && urlId !== jobId) return null; // another job is open
+    const loose = findAnyAbout();
+    if (!loose) return null;
+    if (staleText && (loose.innerText || "").slice(0, 200) === staleText) return null;
+    return loose;
+  }
+
+  function detailScreen(about) {
+    if (!about) return null;
+    const screen = about.closest(DETAIL_PANE_SEL);
+    if (screen) return screen;
+    // no known container: use a few levels up, which holds the job header (title, company, place)
+    let el = about;
+    for (let i = 0; i < 4 && el.parentElement && el.parentElement !== el.ownerDocument.body; i++) el = el.parentElement;
+    return el;
+  }
+
+  // Short report of what the page shows, added to the error so a broken selector can be fixed
+  function detailsDiagnostic(jobId) {
+    const keys = new Set();
+    for (const d of searchDocs()) {
+      for (const e of d.querySelectorAll('[componentkey*="JobDetails"], [componentkey*="AboutTheJob"]')) {
+        keys.add(e.getAttribute("componentkey").replace(jobId, "<id>").slice(0, 60));
+        if (keys.size >= 6) break;
+      }
+    }
+    return `open job in URL: ${currentJobIdFromUrl() || "none"}; detail keys: ${[...keys].join(", ") || "none"}; frames: ${searchDocs().length}`;
+  }
+
   // Click the card, wait for its details, return the job data to score
   async function openAndExtract(card, jobId) {
     card.scrollIntoView({ block: "center" });
@@ -252,19 +347,23 @@
     const clickTarget = isNewLayout
       ? card
       : card.querySelector('a[href*="/jobs/view/"], a.job-card-container__link, a.job-card-list__title--link') || card;
+    const staleText = currentJobIdFromUrl() === jobId ? "" : (findAnyAbout()?.innerText || "").slice(0, 200);
     clickTarget.click();
     const cardText = (card.innerText || "").replace(/\s*\n\s*/g, " | ").slice(0, 500);
 
     if (isNewLayout) {
-      const aboutSel = `[componentkey="JobDetails_AboutTheJob_${jobId}"]`;
-      let about = await waitStable(() => document.querySelector(aboutSel), 80, 12000);
-      if (!about || about.innerText.length < 80) throw new Error("Job details did not load");
+      let about = await waitStable(() => findAbout(jobId, staleText), 80, 12000);
+      if (!about || about.innerText.length < 80) {
+        const msg = "Job details did not load (" + detailsDiagnostic(jobId) + ")";
+        console.warn("[LinkedIn Job Filter]", msg);
+        throw new Error(msg);
+      }
       await expandDescription(about);
-      about = document.querySelector(aboutSel) || about;
-      const screen = about.closest('[data-sdui-screen*="JobDetails"]') || about.parentElement;
+      about = findAbout(jobId, staleText) || about;
+      const screen = detailScreen(about) || about.parentElement;
       // header (title, company, location, hybrid/remote...) is at the top of the details screen
       const header = cleanText(screen.innerText.slice(0, 900));
-      const [title = "", company = ""] = document.title.split(" | ");
+      const [title = "", company = ""] = (about.ownerDocument.title || document.title).split(" | ");
       return {
         title: title.trim(),
         company: company.trim(),
@@ -372,8 +471,7 @@
   }
 
   function findSaveButton(jobId) {
-    const about = document.querySelector(`[componentkey="JobDetails_AboutTheJob_${jobId}"]`);
-    const screen = about?.closest('[data-sdui-screen*="JobDetails"]');
+    const screen = detailScreen(findAbout(jobId, ""));
     if (!screen) return null;
     return [...screen.querySelectorAll("button")].find((b) => /^(un)?save the job$/i.test(b.getAttribute("aria-label") || "")) || null;
   }

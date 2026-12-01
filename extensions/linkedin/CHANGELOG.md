@@ -2,6 +2,15 @@
 
 All notable changes. Newest first. Versions match `manifest.json` → `version`.
 
+## [1.10.9] - 2026-12-01
+### Fixed
+- **"Job details did not load" on every job.** The job description was only looked up by the exact SDUI key
+  `JobDetails_AboutTheJob_<jobId>` and only in the frame that has the job list. It is now also found by a looser key
+  (`*AboutTheJob*`), classic description selectors, or the "About the job" heading, and in the top frame and same-origin
+  iframes. A loose match is used only while the URL's `currentJobId` is this job and the text is not the previous job's.
+- When the details still don't load, the error now says what the page showed (job id in the URL, detail keys found,
+  number of frames), also in the console, so the selector can be fixed quickly.
+
 ## [1.10.8] - 2026-11-09
 ### Fixed
 - **"Auto next page" was found unticked after a run** (the run then ended with "Done for this page" and never went on). The setting was
