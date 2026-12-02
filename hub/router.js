@@ -32,16 +32,7 @@
   globalThis.__jfOpenPage = openPage;
 
   // ---------- toolbar button ----------
-  const MAIL_RE = /^https:\/\/mail\.google\.com\//;
   function handleClick(tab) {
-    if (MAIL_RE.test((tab && tab.url) || "")) {
-      // Gmail: show/hide the job tracker menu (hub/mail.js); inject it if the tab was open before install
-      real.tabs.sendMessage(tab.id, { type: "HUB_TRACKER_TOGGLE" }).catch(async () => {
-        await real.scripting.executeScript({ target: { tabId: tab.id }, files: ["hub/tracker-store.js", "hub/mail.js"] });
-        await real.tabs.sendMessage(tab.id, { type: "HUB_TRACKER_TOGGLE" });
-      }).catch((e) => console.error("[tracker]", e));
-      return;
-    }
     const sub = subForUrl(tab && tab.url);
     if (!sub || !sub.clicks.length) {
       openPage(HUB_PAGE);
@@ -58,10 +49,6 @@
   }
   real.action.onClicked.addListener(handleClick);
 
-  // ---------- hub messages (from hub/mail.js) ----------
-  real.runtime.onMessage.addListener((msg) => {
-    if (msg && msg.type === "HUB_OPEN_TRACKER") openPage(HUB_PAGE + "#tracker");
-  });
   globalThis.__jfHandleClick = handleClick; // for tests
 
   // ---------- per-sub chrome object ----------
@@ -91,7 +78,7 @@
         const w = (msg, sender, sendResponse) => {
           if (!msg || typeof msg.type !== "string" || !msg.type.startsWith(sub.prefix)) return undefined;
           let respond = sendResponse;
-          // A job the AI calls a match goes into the job tracker (not the options page's "Test")
+          // A job the AI calls a match is kept as history in "hub::applications" (no UI; not the options page's "Test")
           if (msg.type === sub.prefix + "SCORE" && msg.job && sender && sender.tab && !/^chrome-extension:/.test(sender.url || "")) {
             respond = (resp) => {
               try {
