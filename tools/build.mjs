@@ -98,10 +98,6 @@ for (const sub of SUBS) {
   }
 }
 
-// Job tracker menu on Gmail (hub/mail.js)
-manifest.host_permissions.push("https://mail.google.com/*");
-manifest.content_scripts.push({ matches: ["https://mail.google.com/*"], js: ["hub/tracker-store.js", "hub/mail.js"], run_at: "document_idle" });
-
 manifest.permissions = uniq(manifest.permissions);
 manifest.host_permissions = uniq(manifest.host_permissions);
 manifest.optional_host_permissions = uniq(manifest.optional_host_permissions);
