@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (2026-12-07)
+- Likes matching ads: when an ad passes (green), the extension clicks its heart ("Spara jobb"), so the job is
+  saved on your jobbsafari.se account. A heart that is already on is left alone, and each ad is liked at most
+  once (`likedIds`), so a heart you take off is never put back. Option "Like matching ads" (on by default);
+  nothing is liked in a dry run.
+
 ## 1.1.0 (2026-12-01)
 - "✕ Hide" button on recommended (green) cards: hides an ad you decided is not a fit. It is remembered
   (`userHiddenIds` + `rejectedIds`), so it stays hidden after a reload and is skipped in later runs with a

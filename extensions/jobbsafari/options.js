@@ -15,6 +15,7 @@ function collect() {
   state.threshold = Math.max(0, Math.min(100, parseInt($("threshold").value, 10) || 0));
   state.delaySec = Math.max(0, parseFloat($("delaySec").value) || 0);
   state.dryRun = $("dryRun").checked;
+  state.autoLike = $("autoLike").checked;
   state.hideRejected = $("hideRejected").checked;
   state.blockKeywords = $("blockKeywords").value;
   state.commuteLocations = $("commuteLocations").value;
@@ -42,6 +43,7 @@ function msg(t, color = "#1e8e3e") {
   $("threshold").value = state.threshold;
   $("delaySec").value = state.delaySec;
   $("dryRun").checked = state.dryRun;
+  $("autoLike").checked = state.autoLike ?? true;
   $("hideRejected").checked = state.hideRejected ?? true;
   $("blockKeywords").value = state.blockKeywords || "";
   $("commuteLocations").value = state.commuteLocations ?? "";
