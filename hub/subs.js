@@ -37,6 +37,13 @@ var JF_SUBS = [
     prefix: "JSJF_",
     site: "https://jobbsafari.se/lediga-jobb",
     match: "^https://(www\\.)?jobbsafari\\.se/"
+  },
+  {
+    id: "nordicroles",
+    name: "NordicRoles",
+    prefix: "NRJF_",
+    site: "https://nordicroles.com/jobs",
+    match: "^https://(www\\.)?nordicroles\\.com/"
   }
 ];
 

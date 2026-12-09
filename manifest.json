@@ -1,15 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Job Filter Hub (AI)",
-  "version": "1.5.0",
-  "description": "One extension for LinkedIn, Indeed, consultant.dev, Platsbanken and Jobbsafari: runs the matching AI job filter on each site.",
+  "version": "1.6.0",
+  "description": "One extension for LinkedIn, Indeed, consultant.dev, Platsbanken, Jobbsafari and NordicRoles: runs the matching AI job filter on each site.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "Job Filter Hub: click to filter jobs on this page (LinkedIn, Indeed, consultant.dev, Platsbanken, Jobbsafari)",
+    "default_title": "Job Filter Hub: click to filter jobs on this page (LinkedIn, Indeed, consultant.dev, Platsbanken, Jobbsafari, NordicRoles)",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
@@ -41,7 +41,9 @@
     "https://www.arbetsformedlingen.se/*",
     "https://platsbanken-api.arbetsformedlingen.se/*",
     "https://jobbsafari.se/*",
-    "https://www.jobbsafari.se/*"
+    "https://www.jobbsafari.se/*",
+    "https://nordicroles.com/*",
+    "https://www.nordicroles.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*",
@@ -112,6 +114,19 @@
         "hub/page-shim.js",
         "generated/jobbsafari/ns.js",
         "extensions/jobbsafari/content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://nordicroles.com/*",
+        "https://www.nordicroles.com/*"
+      ],
+      "js": [
+        "hub/storage-ns.js",
+        "hub/page-shim.js",
+        "generated/nordicroles/ns.js",
+        "extensions/nordicroles/content.js"
       ],
       "run_at": "document_idle"
     }
