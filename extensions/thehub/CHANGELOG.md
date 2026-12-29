@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 (hub 1.8.0, 2026-12-29)
+- Matching jobs are also saved with thehub.io's own save button when you are logged in (listed on thehub.io under My
+  jobs). A saved job is never clicked, each job is saved at most once, and nothing is saved in a dry run. The
+  extension's Bookmarks page works as before.
+- "✕ Hide" on green cards moved next to the AI badge; it no longer covers the site's save button.
+- My jobs page (thehub.io/client/my-jobs): a remembered "✕ Hide" on every job, with "Show" / "Show again". Hiding does
+  not unsave the job on the site.
+
 ## 1.0.0 (hub 1.7.0, 2026-12-29)
 - First version, for thehub.io job lists, built from the NordicRoles filter.
 - Matching jobs are bookmarked in the extension (thehub.io has no save button for visitors who are not logged in), each

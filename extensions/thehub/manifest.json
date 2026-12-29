@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "The Hub Job Filter (AI)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Reads each job on a thehub.io list page, scores it against your resume with AI, hides the ones that don't fit and bookmarks the ones that do.",
   "icons": {
     "16": "icons/icon16.png",

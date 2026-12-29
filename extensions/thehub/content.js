@@ -88,11 +88,10 @@
   const isSavedCard = () => false;
 
   // ================= Bookmarks =================
-  // thehub.io has no save button for logged-out visitors, so matching jobs are bookmarked inside the
-  // extension (storage key "bookmarks": { id: {id, url, title, company, place, score, reason, savedAt, hidden} })
-  // and listed on its Bookmarks page. To use a save button on the site instead, replace saveJob() only:
-  // the rest of the run calls nothing else. savedIds = jobs bookmarked once; never bookmarked again,
-  // so a job removed from the Bookmarks page doesn't come back.
+  // Every match is bookmarked twice: with the site's own save button when the user is logged in (see siteSave
+  // below), and inside the extension (storage key "bookmarks": { id: {id, url, title, company, place, score,
+  // reason, savedAt, hidden} }), listed on its Bookmarks page. savedIds = jobs bookmarked in the extension once;
+  // never bookmarked again, so a job removed from the Bookmarks page doesn't come back.
   const savedIds = new Set();
   let bookmarkChain = Promise.resolve();
 
@@ -107,6 +106,45 @@
       return "saved";
     });
     bookmarkChain = p.catch(() => {});
+    return p;
+  }
+
+  // ================= Site save button (logged-in users; saved jobs are listed on /client/my-jobs) =================
+  //   .card-job-find-list__tag > button.type-list with <img alt="save icon">
+  //   saved: button.type-list.is-saved with <img alt="saved icon"> (changes after the site's server has answered)
+  // The button is a toggle, so it is only clicked while it shows "not saved". siteSavedIds = jobs saved this way
+  // once; never saved again, so a job the user unsaves on the site stays unsaved.
+  const siteSavedIds = new Set();
+  let siteSaveChain = Promise.resolve();
+  const siteButton = (card) => card?.querySelector(".card-job-find-list__tag button.type-list") || null;
+  const isSiteSaved = (btn) => !!btn && (btn.classList.contains("is-saved") || !!btn.querySelector('img[alt="saved icon"]'));
+
+  // Returns "saved", "already" (saved before by the user), "done" (saved before by the extension),
+  // "no-button" (not logged in) or "failed" (clicked, but the button did not change; tried again in the next run)
+  function siteSave(id) {
+    const p = siteSaveChain.then(async () => {
+      if (siteSavedIds.has(id)) return "done";
+      const btn = siteButton(findCard(id));
+      if (!btn) return "no-button";
+      const remember = () => {
+        siteSavedIds.add(id);
+        return chrome.storage.local.set({ siteSavedIds: [...siteSavedIds].slice(-10000) });
+      };
+      if (isSiteSaved(btn)) {
+        await remember();
+        return "already";
+      }
+      btn.click();
+      for (let i = 0; i < 25; i++) {
+        await sleep(200);
+        if (isSiteSaved(siteButton(findCard(id)))) {
+          await remember();
+          return "saved";
+        }
+      }
+      return "failed";
+    });
+    siteSaveChain = p.catch(() => {});
     return p;
   }
 
@@ -174,12 +212,13 @@
   // Cached AI results, used to show badges again after a reload without a new AI call
   let scoreCacheView = {};
 
-  chrome.storage.local.get(["autoNext", "settings", "rejectedIds", "userHiddenIds", "scoreCache", "savedIds"]).then((d) => {
+  chrome.storage.local.get(["autoNext", "settings", "rejectedIds", "userHiddenIds", "scoreCache", "savedIds", "siteSavedIds"]).then((d) => {
     autoNextOn = !!d.autoNext;
     hideRejected = d.settings?.hideRejected ?? true;
     for (const id of d.rejectedIds || []) rejectedIds.add(id);
     for (const id of d.userHiddenIds || []) userHiddenIds.add(id);
     for (const id of d.savedIds || []) savedIds.add(id);
+    for (const id of d.siteSavedIds || []) siteSavedIds.add(id);
     scoreCacheView = d.scoreCache || {};
     ui.syncChecks();
   }).catch(() => {});
@@ -368,11 +407,13 @@
     else ui.log(`—— Page ${pageNo} ——`, "", "ok");
     ui.status((pageNo > 1 ? `Page ${pageNo} · ` : "") + (dryRun ? "Running (dry run: nothing will be hidden)…" : "Running…"));
 
-    const stats = { match: 0, saved: 0, rejected: 0, keyword: 0, location: 0, skipped: 0, errors: 0 };
+    const stats = { match: 0, saved: 0, siteSaved: 0, rejected: 0, keyword: 0, location: 0, skipped: 0, errors: 0 };
     const keywords = parseBlockKeywords(settings?.blockKeywords);
     const places = parseKeywords(settings?.commuteLocations);
     const cache = await getCache();
     const inFlight = new Set();
+    const saving = []; // clicks on the site's save button still being confirmed
+    let loginHintShown = false;
     const processed = new Set();
     let done = 0;
     let total = 0;
@@ -404,6 +445,22 @@
               ui.stats(stats, dryRun);
             })
             .catch((e) => ui.log(`★ bookmark failed · ${title}`, e.message, "warn"));
+          saving.push(
+            siteSave(id)
+              .then((r) => {
+                if (r === "saved") {
+                  stats.siteSaved++;
+                  ui.log(`💾 saved on The Hub · ${title}`, "", "ok");
+                } else if (r === "failed") {
+                  ui.log(`💾 not saved on The Hub · ${title}`, "The save button did not change. Run again to retry.", "warn");
+                } else if (r === "no-button" && !loginHintShown) {
+                  loginHintShown = true;
+                  ui.log("💾 no save button on this page", "Log in to thehub.io to save matches there too. They are on the extension's Bookmarks page.", "warn");
+                }
+                ui.stats(stats, dryRun);
+              })
+              .catch((e) => ui.log(`💾 not saved on The Hub · ${title}`, e.message, "warn"))
+          );
         }
       } else {
         stats.rejected++;
@@ -537,6 +594,10 @@
 
     refreshStatus("waiting for the last scores…");
     await Promise.allSettled([...inFlight]);
+    if (saving.length) {
+      ui.status("Saving the matches on The Hub…");
+      await Promise.allSettled(saving); // before a page change, which would cut them off
+    }
 
     ui.status(stopRequested ? "Stopped." : `Done for this page (${done} ads).` + (autoNextOn ? "" : ' Tick "Auto next page" to continue.'));
     ui.stats(stats, dryRun);
@@ -667,7 +728,15 @@
     const existing = card.querySelector(":scope > .thjf-hide");
     const want = info.kind === "ok" && !rejectedIds.has(id);
     if (!want) return existing?.remove();
-    if (existing) return;
+    // left of the badge, so the site's save button under it stays free
+    const right = 8 + (card.querySelector(":scope > .thjf-badge")?.offsetWidth || 0) + 6 + "px";
+    if (existing) return void (existing.style.right = right);
+    const btn = makeHideButton(() => hideByUser(id));
+    Object.assign(btn.style, { position: "absolute", right, top: "8px", zIndex: 12 });
+    card.appendChild(btn);
+  }
+
+  function makeHideButton(onHide) {
     const btn = document.createElement("div"); // not a <button>: the card itself is often a link
     btn.className = "thjf-hide";
     btn.setAttribute("role", "button");
@@ -675,11 +744,7 @@
     btn.textContent = "✕ Hide";
     btn.title = "Not a fit: hide this ad (it stays hidden after a reload)";
     Object.assign(btn.style, {
-      position: "absolute",
-      right: "8px",
-      top: "34px",
-      zIndex: 6,
-      padding: "2px 8px",
+      padding: "1px 8px",
       borderRadius: "10px",
       font: "600 12px system-ui, sans-serif",
       color: "#c5221f",
@@ -696,16 +761,103 @@
     btn.addEventListener("mousedown", stop);
     btn.addEventListener("click", (e) => {
       stop(e);
-      hideByUser(id);
+      onHide();
     });
     btn.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         stop(e);
-        hideByUser(id);
+        onHide();
       }
     });
-    card.appendChild(btn);
+    return btn;
   }
+
+  // ================= My jobs page (/client/my-jobs, the site's own saved and applied jobs) =================
+  //   table.my-jobs tbody tr.status-saved|interested|applied|na|unsaved, 8 per page, ?page=N without a full load.
+  // Rows have no link to the job: a click is handled by the site's script, so the id is read from the row's Vue
+  // component. Only the page's own JavaScript can see that; the background script does it (THJF_TAG_ROWS) and
+  // leaves the id in data-thjf-id. Hiding here never unsaves the job on the site.
+  let showHiddenRows = false;
+  let lastTag = 0;
+  const isMyJobs = () => /^\/client\/my-jobs\/?$/.test(location.pathname);
+
+  function rowInfo(row) {
+    const spans = metaSpans(row);
+    return { title: txt(row.querySelector(".card-job-find-list__position")), company: spans[0] || "", place: spans.slice(1).filter((x) => !JOB_TYPE.test(x)).join(", ") };
+  }
+
+  // Also keeps an entry on the Bookmarks page, where "Show again" works like for every other hidden job
+  async function setRowHidden(id, info, hidden) {
+    const d = await chrome.storage.local.get(["bookmarks", "userHiddenIds", "rejectedIds"]);
+    const bookmarks = d.bookmarks || {};
+    const hid = new Set(d.userHiddenIds || []);
+    const rej = new Set(d.rejectedIds || []);
+    if (hidden && !bookmarks[id]) bookmarks[id] = { id, url: "https://thehub.io/jobs/" + id, savedAt: Date.now(), ...info };
+    if (bookmarks[id]) bookmarks[id].hidden = hidden;
+    for (const set of [hid, rej, userHiddenIds, rejectedIds]) hidden ? set.add(id) : set.delete(id);
+    await chrome.storage.local.set({ bookmarks, userHiddenIds: [...hid].slice(-10000), rejectedIds: [...rej].slice(-10000) });
+  }
+
+  function hiddenRowsPill(n) {
+    let pill = document.getElementById("thjf-hidden-rows");
+    if (!n) return pill?.remove();
+    if (!pill) {
+      pill = document.createElement("button");
+      pill.id = "thjf-hidden-rows";
+      Object.assign(pill.style, {
+        position: "fixed", left: "16px", bottom: "16px", zIndex: 2147483646, padding: "8px 14px", borderRadius: "18px",
+        border: "1px solid #c7d2fe", background: "#eef2ff", color: "#222", font: "600 13px system-ui, sans-serif",
+        cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,.15)"
+      });
+      pill.onclick = () => {
+        showHiddenRows = !showHiddenRows;
+        updateMyJobs();
+      };
+      document.body.appendChild(pill);
+    }
+    const label = `${n} hidden by you on this page · ${showHiddenRows ? "Hide" : "Show"}`;
+    if (pill.textContent !== label) pill.textContent = label;
+  }
+
+  function updateMyJobs() {
+    if (!isMyJobs()) return hiddenRowsPill(0);
+    const rows = [...document.querySelectorAll("table.my-jobs tbody tr")];
+    if (rows.some((r) => !r.dataset.thjfId) && Date.now() - lastTag > 2000) {
+      lastTag = Date.now();
+      chrome.runtime.sendMessage({ type: "THJF_TAG_ROWS" }).then(() => updateMyJobs()).catch(() => {});
+    }
+    let hiddenN = 0;
+    for (const row of rows) {
+      const id = row.dataset.thjfId;
+      if (!id) continue;
+      const hidden = userHiddenIds.has(id);
+      if (hidden) hiddenN++;
+      const display = hidden && !showHiddenRows ? "none" : "";
+      if (row.style.display !== display) row.style.display = display;
+      const opacity = hidden ? "0.5" : "";
+      if (row.style.opacity !== opacity) row.style.opacity = opacity;
+
+      const box = row.querySelector(".card-job-find-list__title");
+      let btn = row.querySelector(".thjf-row-hide");
+      if (!box || (btn && btn.dataset.hidden === String(hidden))) continue;
+      btn?.remove();
+      btn = makeHideButton(() => setRowHidden(id, rowInfo(row), !hidden).then(updateMyJobs).catch(() => {}));
+      btn.className = "thjf-row-hide";
+      btn.dataset.hidden = String(hidden);
+      btn.style.display = "inline-block";
+      btn.style.marginTop = "6px";
+      if (hidden) {
+        btn.textContent = "Show again";
+        btn.title = "Show this job again";
+        btn.style.color = btn.style.borderColor = "#1e8e3e";
+      } else {
+        btn.title = "Not a fit: hide this job (it stays saved on The Hub)";
+      }
+      box.appendChild(btn);
+    }
+    hiddenRowsPill(hiddenN);
+  }
+  setInterval(() => alive() && updateMyJobs(), 500);
 
   // Every second: badges (also from the cache after a reload) and hiding of remembered rejections
   setInterval(() => {
@@ -855,7 +1007,7 @@
     }
     function stats(s, dry) {
       if (statsEl)
-        statsEl.textContent = `Match: ${s.match}${s.saved ? ` (★ ${s.saved} bookmarked)` : ""} · ${dry ? "Would reject" : "Rejected"} by AI: ${s.rejected} · by keyword: ${s.keyword} · by location: ${s.location} · Errors: ${s.errors}`;
+        statsEl.textContent = `Match: ${s.match}${s.saved ? ` (★ ${s.saved} bookmarked)` : ""}${s.siteSaved ? ` (💾 ${s.siteSaved} saved on The Hub)` : ""} · ${dry ? "Would reject" : "Rejected"} by AI: ${s.rejected} · by keyword: ${s.keyword} · by location: ${s.location} · Errors: ${s.errors}`;
     }
     function log(head, detail, kind) {
       history.push([head, detail, kind]);

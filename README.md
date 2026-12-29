@@ -10,7 +10,7 @@ One Chrome extension that bundles seven AI job filters. It is only an entry poin
 | Platsbanken | `extensions/platsbanken/` (Platsbanken Job Filter 1.1.0) | platsbanken-job-filter.zip |
 | Jobbsafari | `extensions/jobbsafari/` (Jobbsafari Job Filter 1.2.0) | written for this hub, from consultant-job-filter (also works standalone) |
 | NordicRoles | `extensions/nordicroles/` (NordicRoles Job Filter 1.0.0) | written for this hub, from the Jobbsafari filter (also works standalone); presses **Save job** on matching jobs |
-| The Hub | `extensions/thehub/` (The Hub Job Filter 1.0.0) | written for this hub, from the NordicRoles filter (also works standalone); bookmarks matching jobs on its own **Bookmarks page**, with a remembered **✕ Hide** on each |
+| The Hub | `extensions/thehub/` (The Hub Job Filter 1.1.0) | written for this hub, from the NordicRoles filter (also works standalone); saves matching jobs with the site's save button (when logged in) and on its own **Bookmarks page**, with a remembered **✕ Hide** there and on the site's My jobs page |
 
 The files in `extensions/<id>/` are exact copies of the originals and are never edited (Jobbsafari, NordicRoles and The Hub have no separate original; they are maintained here).
 
@@ -46,6 +46,10 @@ This regenerates `manifest.json`, `background.js` and `generated/`. Commit the r
 Adding a new site: copy its extension to `extensions/<id>/`, add an entry to `hub/subs.js` (id, name, message prefix, site URL pattern; optionally `pages` for extra pages such as The Hub's Bookmarks page, which are generated with the storage shim and get a button on the hub page) and rebuild.
 
 ## Changelog
+
+### 1.8.0 (2026-12-29)
+- The Hub 1.1.0: matching jobs are saved with thehub.io's own save button when logged in; "✕ Hide" no longer covers that
+  button; a remembered "✕ Hide" on thehub.io's My jobs page.
 
 ### 1.7.0 (2026-12-29)
 - New site: The Hub (thehub.io), `extensions/thehub/` 1.0.0. Matching jobs are bookmarked on the extension's own

@@ -21,8 +21,10 @@ On the Bookmarks page every job has **✕ Hide**: the job leaves the list (tick 
 to bring it back) and is hidden on thehub.io lists too. **Remove** deletes the bookmark for good. "✕ Hide" on a green card
 on thehub.io does the same.
 
-thehub.io shows no save button or saved-jobs page to visitors who are not logged in, so the bookmarks live in the
-extension. If the site's own save button should be used later, only `saveJob()` in `content.js` needs to change.
+When you are logged in to thehub.io, every match is also saved with the site's own save button, so it appears on
+[My jobs](https://thehub.io/client/my-jobs). A job that is already saved is never clicked (that would unsave it). On My
+jobs every row has **✕ Hide** as well; hidden rows can be shown again there or on the Bookmarks page, and hiding never
+unsaves a job.
 
 ## Privacy
 API keys, resume, settings and bookmarks are stored only in your browser (`chrome.storage.local`) and are sent only to

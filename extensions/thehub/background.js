@@ -40,6 +40,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .catch((e) => sendResponse({ ok: false, error: String(e && e.message ? e.message : e) }));
     return true;
   }
+  if (msg.type === "THJF_TAG_ROWS" && sender.tab) {
+    chrome.scripting
+      .executeScript({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, world: "MAIN", func: tagMyJobsRows })
+      .then(() => sendResponse({ ok: true }))
+      .catch((e) => sendResponse({ ok: false, error: e.message }));
+    return true;
+  }
   if (msg.type === "THJF_OPEN_BOOKMARKS") {
     openBookmarks(sender.tab).catch(() => {});
     return;
@@ -54,6 +61,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
   }
 });
+
+// ---------- My jobs page ----------
+// Runs in the page itself (world MAIN): the rows of thehub.io/client/my-jobs have no link, and the job id is only
+// in the row's Vue component. It is copied to data-thjf-id for content.js. Must not use anything outside itself.
+function tagMyJobsRows() {
+  for (const row of document.querySelectorAll("table.my-jobs tbody tr")) {
+    const id = row.__vue__?.job?.id;
+    if (/^[0-9a-f]{24}$/i.test(id || "")) row.dataset.thjfId = id;
+    else delete row.dataset.thjfId;
+  }
+}
 
 // ---------- Bookmarks page ----------
 // Inside Job Filter Hub the page is generated with the storage shim (generated/thehub/bookmarks.html).

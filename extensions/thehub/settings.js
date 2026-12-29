@@ -43,7 +43,7 @@ const THJF_DEFAULTS = {
   threshold: 55, // minimum score to keep a job; 55 also keeps "[Transition]" jobs (see the scoring guide)
   delaySec: 0.5, // pause between fetching ad pages (be polite to the site)
   dryRun: false,
-  autoSave: true, // bookmark every matching job in the extension (Bookmarks page); each job at most once
+  autoSave: true, // save every matching job on thehub.io (when logged in) and on the Bookmarks page; each at most once
   hideRejected: true, // hide rejected ads on the results page (unticked: show them faded)
   // Auto-reject / not-suitable keywords, comma separated, case-insensitive, searched in
   // the card's title, company and location (no AI call). Spaces are kept and matter:
