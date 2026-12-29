@@ -8,5 +8,6 @@ importScripts(
   "generated/indeed/background.js",
   "generated/consultant/background.js",
   "generated/platsbanken/background.js",
-  "generated/jobbsafari/background.js"
+  "generated/jobbsafari/background.js",
+  "generated/nordicroles/background.js"
 );

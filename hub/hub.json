@@ -1,6 +1,6 @@
 {
   "name": "Job Filter Hub (AI)",
-  "version": "1.5.0",
-  "description": "One extension for LinkedIn, Indeed, consultant.dev, Platsbanken and Jobbsafari: runs the matching AI job filter on each site.",
-  "actionTitle": "Job Filter Hub: click to filter jobs on this page (LinkedIn, Indeed, consultant.dev, Platsbanken, Jobbsafari)"
+  "version": "1.6.0",
+  "description": "One extension for LinkedIn, Indeed, consultant.dev, Platsbanken, Jobbsafari and NordicRoles: runs the matching AI job filter on each site.",
+  "actionTitle": "Job Filter Hub: click to filter jobs on this page (LinkedIn, Indeed, consultant.dev, Platsbanken, Jobbsafari, NordicRoles)"
 }

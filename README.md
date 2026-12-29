@@ -1,6 +1,6 @@
 # Job Filter Hub (AI)
 
-One Chrome extension that bundles five AI job filters. It is only an entry point: on each site it runs that site's own filter, with the same panel, settings page and behaviour as the standalone extension.
+One Chrome extension that bundles six AI job filters. It is only an entry point: on each site it runs that site's own filter, with the same panel, settings page and behaviour as the standalone extension.
 
 | Site | Bundled extension | Source |
 |---|---|---|
@@ -8,9 +8,10 @@ One Chrome extension that bundles five AI job filters. It is only an entry point
 | Indeed | `extensions/indeed/` (Indeed Job Filter 1.5.3) | [indeed-job-filter](https://github.com/majid-sharif-soleimani/indeed-job-filter) @ `2c77720` |
 | consultant.dev | `extensions/consultant/` (Consultant.dev Job Filter 1.0.0) | consultant-job-filter.zip |
 | Platsbanken | `extensions/platsbanken/` (Platsbanken Job Filter 1.1.0) | platsbanken-job-filter.zip |
-| Jobbsafari | `extensions/jobbsafari/` (Jobbsafari Job Filter 1.0.0) | written for this hub, from consultant-job-filter (also works standalone) |
+| Jobbsafari | `extensions/jobbsafari/` (Jobbsafari Job Filter 1.2.0) | written for this hub, from consultant-job-filter (also works standalone) |
+| NordicRoles | `extensions/nordicroles/` (NordicRoles Job Filter 1.0.0) | written for this hub, from the Jobbsafari filter (also works standalone); presses **Save job** on matching jobs |
 
-The files in `extensions/<id>/` are exact copies of the originals and are never edited (Jobbsafari has no separate original; it is maintained here).
+The files in `extensions/<id>/` are exact copies of the originals and are never edited (Jobbsafari and NordicRoles have no separate original; they are maintained here).
 
 ## Install
 
@@ -27,7 +28,7 @@ There is no job tracker page or Gmail menu (removed in 1.4.0). In the background
 ## How it works
 
 - **Toolbar button**: the click goes to the filter of the site in the active tab. On any other page it opens the hub page.
-- **Background**: Chrome allows one service worker per extension, so `background.js` loads a small router (`hub/router.js`) and each site's original `background.js` inside its own function scope (`generated/<id>/background.js`). Each one gets its own `chrome` object that only differs in: toolbar clicks (only for its site), messages (only its own `LJF_` / `IJF_` / `CJF_` / `AFJF_` / `JSJF_` types), `openOptionsPage()` (its own settings page), injected file paths, and storage.
+- **Background**: Chrome allows one service worker per extension, so `background.js` loads a small router (`hub/router.js`) and each site's original `background.js` inside its own function scope (`generated/<id>/background.js`). Each one gets its own `chrome` object that only differs in: toolbar clicks (only for its site), messages (only its own `LJF_` / `IJF_` / `CJF_` / `AFJF_` / `JSJF_` / `NRJF_` types), `openOptionsPage()` (its own settings page), injected file paths, and storage.
 - **Storage**: all of them use the same key names (`settings`, `scoreCache`, ...). Each site's data is stored under its own prefix (`linkedin::settings`, ...) by `hub/storage-ns.js` and `hub/page-shim.js`, which run before the original content scripts and settings pages.
 - **Manifest**: merged from the sub-extensions' manifests (permissions, host permissions, content scripts per site).
 
