@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The Hub Job Filter – Bookmarks</title>
+<link rel="icon" href="icons/icon16.png">
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; max-width: 980px; margin: 24px auto; padding: 0 16px; color: #222; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .lead { color: #555; margin: 0 0 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  input[type=search] { flex: 1; min-width: 220px; padding: 6px 8px; font: inherit; border: 1px solid #bbb; border-radius: 6px; }
+  label { user-select: none; cursor: pointer; }
+  .job { display: flex; gap: 12px; align-items: flex-start; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; margin: 8px 0; }
+  .job.hidden { opacity: .55; background: #fafafa; }
+  .main { flex: 1; min-width: 0; }
+  .title { font-weight: 600; color: #0a66c2; text-decoration: none; }
+  .title:hover { text-decoration: underline; }
+  .meta { color: #555; font-size: 13px; }
+  .reason { color: #444; font-size: 12px; margin-top: 2px; }
+  .score { font: 600 12px system-ui, sans-serif; color: #fff; background: #1e8e3e; border-radius: 10px; padding: 2px 8px; white-space: nowrap; }
+  .score.none { background: #6b7280; }
+  .btns { display: flex; flex-direction: column; gap: 6px; }
+  button { padding: 4px 10px; font: inherit; font-size: 13px; border-radius: 6px; border: 1px solid #c5221f; background: #fff; color: #c5221f; cursor: pointer; white-space: nowrap; }
+  button.show { border-color: #0a66c2; color: #0a66c2; }
+  button.remove { border-color: #999; color: #555; }
+  .empty { color: #777; padding: 24px 0; text-align: center; }
+</style>
+</head>
+<body>
+<h1>★ The Hub: bookmarked jobs</h1>
+<p class="lead">Jobs on thehub.io that the AI found suitable. <b>✕ Hide</b> takes a job off this list and off thehub.io lists, and it stays hidden after a reload.</p>
+<div class="bar">
+  <input type="search" id="q" placeholder="Search title, company, place, AI reason…">
+  <label><input type="checkbox" id="showHidden"> Show hidden <span id="hiddenCount" class="meta"></span></label>
+  <span id="count" class="meta"></span>
+</div>
+<div id="list"></div>
+<script src="bookmarks.js"></script>
+</body>
+</html>

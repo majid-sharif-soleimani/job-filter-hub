@@ -1,6 +1,8 @@
 // The sub-extensions bundled in this hub. Each one lives unchanged in extensions/<id>/.
 // - prefix: the message-type prefix the sub-extension uses (LJF_SCORE, IJF_TOGGLE, ...)
 // - match:  pages where the toolbar button belongs to this sub-extension
+// - pages:  (optional) extra pages of the sub-extension, generated with the storage shim like its options page
+//           (generated/<id>/<page>) and linked from the hub page
 // Used by the background router, the hub page and tools/build.mjs (keep it plain data).
 var JF_SUBS = [
   {
@@ -44,6 +46,14 @@ var JF_SUBS = [
     prefix: "NRJF_",
     site: "https://nordicroles.com/jobs",
     match: "^https://(www\\.)?nordicroles\\.com/"
+  },
+  {
+    id: "thehub",
+    name: "The Hub",
+    prefix: "THJF_",
+    site: "https://thehub.io/jobs",
+    match: "^https://(www\\.)?thehub\\.io/",
+    pages: [{ file: "bookmarks.html", label: "★ Bookmarks" }]
   }
 ];
 

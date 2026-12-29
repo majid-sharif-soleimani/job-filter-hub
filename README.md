@@ -1,6 +1,6 @@
 # Job Filter Hub (AI)
 
-One Chrome extension that bundles six AI job filters. It is only an entry point: on each site it runs that site's own filter, with the same panel, settings page and behaviour as the standalone extension.
+One Chrome extension that bundles seven AI job filters. It is only an entry point: on each site it runs that site's own filter, with the same panel, settings page and behaviour as the standalone extension.
 
 | Site | Bundled extension | Source |
 |---|---|---|
@@ -10,8 +10,9 @@ One Chrome extension that bundles six AI job filters. It is only an entry point:
 | Platsbanken | `extensions/platsbanken/` (Platsbanken Job Filter 1.1.0) | platsbanken-job-filter.zip |
 | Jobbsafari | `extensions/jobbsafari/` (Jobbsafari Job Filter 1.2.0) | written for this hub, from consultant-job-filter (also works standalone) |
 | NordicRoles | `extensions/nordicroles/` (NordicRoles Job Filter 1.0.0) | written for this hub, from the Jobbsafari filter (also works standalone); presses **Save job** on matching jobs |
+| The Hub | `extensions/thehub/` (The Hub Job Filter 1.0.0) | written for this hub, from the NordicRoles filter (also works standalone); bookmarks matching jobs on its own **Bookmarks page**, with a remembered **✕ Hide** on each |
 
-The files in `extensions/<id>/` are exact copies of the originals and are never edited (Jobbsafari and NordicRoles have no separate original; they are maintained here).
+The files in `extensions/<id>/` are exact copies of the originals and are never edited (Jobbsafari, NordicRoles and The Hub have no separate original; they are maintained here).
 
 ## Install
 
@@ -42,4 +43,12 @@ node tools/build.mjs
 
 This regenerates `manifest.json`, `background.js` and `generated/`. Commit the result; Chrome loads the generated files directly, so nothing needs to be built after cloning.
 
-Adding a new site: copy its extension to `extensions/<id>/`, add an entry to `hub/subs.js` (id, name, message prefix, site URL pattern) and rebuild.
+Adding a new site: copy its extension to `extensions/<id>/`, add an entry to `hub/subs.js` (id, name, message prefix, site URL pattern; optionally `pages` for extra pages such as The Hub's Bookmarks page, which are generated with the storage shim and get a button on the hub page) and rebuild.
+
+## Changelog
+
+### 1.7.0 (2026-12-29)
+- New site: The Hub (thehub.io), `extensions/thehub/` 1.0.0. Matching jobs are bookmarked on the extension's own
+  Bookmarks page (thehub.io shows no save button when logged out), where every job has a remembered "✕ Hide".
+- `hub/subs.js` entries can list extra pages (`pages`); `tools/build.mjs` generates them with the storage shim and the hub
+  page shows a button for each.
