@@ -26,12 +26,16 @@
   const userHiddenIds = new Set();
   // Cached AI results, used to show badges again after a reload without a new AI call
   let scoreCacheView = {};
+  // Jobs the extension already liked (clicked the heart). Each job is liked at most once, so a heart
+  // the user takes off later is never put back.
+  const likedIds = new Set();
 
-  chrome.storage.local.get(["autoNext", "settings", "rejectedIds", "userHiddenIds", "scoreCache"]).then((d) => {
+  chrome.storage.local.get(["autoNext", "settings", "rejectedIds", "userHiddenIds", "scoreCache", "likedIds"]).then((d) => {
     autoNextOn = !!d.autoNext;
     hideRejected = d.settings?.hideRejected ?? true;
     for (const id of d.rejectedIds || []) rejectedIds.add(id);
     for (const id of d.userHiddenIds || []) userHiddenIds.add(id);
+    for (const id of d.likedIds || []) likedIds.add(id);
     scoreCacheView = d.scoreCache || {};
     ui.syncChecks();
   }).catch(() => {});
@@ -144,8 +148,47 @@
   const cardFields = (card) => [cardTitle(card), cardCompany(card), cardLocation(card)].filter(Boolean);
   const cardText = (card) => cardLines(card).join(" | ").slice(0, 600);
 
-  // jobbsafari.se has no "saved" state on the cards that the extension can use
+  // Saved jobs are not skipped: a saved job is still scored (and hidden if rejected) as before
   const isSavedCard = () => false;
+
+  // ================= Like (heart = "Spara jobb") =================
+  // The heart is an MUI IconButton next to the card link (not inside it):
+  //   not saved: <button aria-label="Spara jobb">   saved: <button aria-label="Ta bort från sparande">
+  // Clicking it saves the job on the user's jobbsafari.se account (they must be logged in).
+  const HEART_SAVE_RE = /^spara jobb$/i;
+  const HEART_SAVED_RE = /ta bort från sparande|ta bort sparat/i;
+  function heartButton(card) {
+    const box = card.closest?.(".MuiCard-root") || card;
+    return [...box.querySelectorAll("button[aria-label]")].find((b) => {
+      const l = b.getAttribute("aria-label") || "";
+      return HEART_SAVE_RE.test(l) || HEART_SAVED_RE.test(l);
+    }) || null;
+  }
+  const isLiked = (btn) => HEART_SAVED_RE.test(btn?.getAttribute("aria-label") || "");
+
+  // Returns "liked", "already" (heart already on), "done" (liked before by the extension), or "no-button"
+  async function likeJob(id) {
+    if (likedIds.has(id)) return "done";
+    const card = findCard(id);
+    const btn = card && heartButton(card);
+    if (!btn) return "no-button";
+    const remember = () => {
+      likedIds.add(id);
+      chrome.storage.local.set({ likedIds: [...likedIds].slice(-10000) }).catch(() => {});
+    };
+    if (isLiked(btn)) {
+      remember();
+      return "already";
+    }
+    remember(); // before the click, so a second call can never toggle it back off
+    btn.click();
+    for (let i = 0; i < 10; i++) {
+      await sleep(300);
+      const b = findCard(id) && heartButton(findCard(id));
+      if (isLiked(b)) return "liked";
+    }
+    return "clicked"; // clicked, but the heart did not turn on (not logged in?)
+  }
 
   // ================= Ad page (fetched, not opened) =================
   function jsonLdJob(doc) {
@@ -336,6 +379,7 @@
     const threshold = settings?.threshold ?? 55;
     const delayMs = (settings?.delaySec ?? 0.5) * 1000;
     const dryRun = !!settings?.dryRun;
+    const autoLike = settings?.autoLike ?? true;
     const MAX_PARALLEL = 5; // AI requests in flight at once
 
     running = true;
@@ -346,7 +390,7 @@
     else ui.log(`—— Page ${pageNo} ——`, "", "ok");
     ui.status((pageNo > 1 ? `Page ${pageNo} · ` : "") + (dryRun ? "Running (dry run: nothing will be hidden)…" : "Running…"));
 
-    const stats = { match: 0, saved: 0, rejected: 0, keyword: 0, location: 0, skipped: 0, errors: 0 };
+    const stats = { match: 0, liked: 0, saved: 0, rejected: 0, keyword: 0, location: 0, skipped: 0, errors: 0 };
     const keywords = parseBlockKeywords(settings?.blockKeywords);
     const places = parseKeywords(settings?.commuteLocations);
     const cache = await getCache();
@@ -371,6 +415,15 @@
       if (fit) {
         stats.match++;
         ui.log(`✅ ${result.score} · ${title}`, result.reason, "ok");
+        if (autoLike && !dryRun)
+          likeJob(id).then((r) => {
+            if (r === "liked") {
+              stats.liked++;
+              ui.log(`♥ liked · ${title}`, "", "ok");
+            } else if (r === "clicked") ui.log(`♥ heart clicked but not on · ${title}`, "Are you logged in on jobbsafari.se?", "warn");
+            else if (r === "no-button") ui.log(`♥ no heart button found · ${title}`, "", "warn");
+            ui.stats(stats, dryRun);
+          });
       } else {
         stats.rejected++;
         reject(id);
@@ -799,7 +852,7 @@
     }
     function stats(s, dry) {
       if (statsEl)
-        statsEl.textContent = `Match: ${s.match} · ${dry ? "Would reject" : "Rejected"} by AI: ${s.rejected} · by keyword: ${s.keyword} · by location: ${s.location} · Errors: ${s.errors}`;
+        statsEl.textContent = `Match: ${s.match}${s.liked ? ` (♥ ${s.liked} liked)` : ""} · ${dry ? "Would reject" : "Rejected"} by AI: ${s.rejected} · by keyword: ${s.keyword} · by location: ${s.location} · Errors: ${s.errors}`;
     }
     function log(head, detail, kind) {
       history.push([head, detail, kind]);
