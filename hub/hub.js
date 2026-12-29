@@ -32,7 +32,14 @@ async function render() {
     site.href = s.site;
     site.target = "_blank";
     site.textContent = "Open site";
-    row.append(name, st, settingsBtn, site);
+    const extra = (s.pages || []).map((p) => {
+      const b = document.createElement("button");
+      b.className = "secondary";
+      b.textContent = p.label;
+      b.onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL(`generated/${s.id}/${p.file.split("/").pop()}`) });
+      return b;
+    });
+    row.append(name, st, settingsBtn, ...extra, site);
     box.append(row);
 
     const opt = document.createElement("option");
